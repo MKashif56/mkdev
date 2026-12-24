@@ -162,13 +162,20 @@ body{background-image:linear-gradient(125deg,rgba(14,165,233,.045),transparent 3
 .video-preview-close:hover{transform:rotate(90deg);background:#ef4444}
 .video-preview-player{display:block;width:100%;max-height:min(70vh,680px);aspect-ratio:16/9;background:#000;object-fit:contain}
 .video-preview-footer{padding:13px 22px 18px;color:#aab4c7;font-size:.82rem}
-.image-preview-modal{position:fixed;inset:0;z-index:70;display:grid;place-items:center;overflow:auto;padding:18px;opacity:0;visibility:hidden;pointer-events:none;background:rgba(2,6,23,.92);backdrop-filter:blur(14px);transition:opacity .25s,visibility .25s}
+.image-preview-modal{position:fixed;inset:0;z-index:70;display:grid;place-items:center;overflow:hidden;padding:12px;opacity:0;visibility:hidden;pointer-events:none;background:rgba(2,6,23,.92);backdrop-filter:blur(14px);transition:opacity .25s,visibility .25s}
 .image-preview-modal.is-open{opacity:1;visibility:visible;pointer-events:auto}
-.image-preview-modal img{display:block;width:auto;height:auto;max-width:min(96vw,1400px);max-height:94vh;object-fit:contain;border-radius:12px;box-shadow:0 28px 90px rgba(0,0,0,.7)}
+.image-preview-panel{display:flex;width:min(96vw,1600px);height:min(96vh,1100px);flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:#080d19;box-shadow:0 28px 90px rgba(0,0,0,.7)}
+.image-preview-toolbar{display:flex;min-height:58px;align-items:center;justify-content:center;gap:10px;padding:8px 76px;color:#e2e8f0}
+.image-preview-toolbar button{display:grid;width:40px;height:40px;place-items:center;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.08);color:white;transition:background .2s,transform .2s}
+.image-preview-toolbar button:hover{transform:translateY(-1px);background:rgba(14,165,233,.35)}
+.image-preview-zoom-level{min-width:52px;text-align:center;font-size:.85rem;font-variant-numeric:tabular-nums}
+.image-preview-viewport{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y; scrollbar-color:#475569 #111827}
+.image-preview-viewport:focus-visible{outline:2px solid #38bdf8;outline-offset:-2px}
+.image-preview-modal img{display:block;width:auto;height:auto;max-width:none;max-height:none;margin:0 auto;user-select:none;-webkit-user-drag:none}
 .image-preview-close{position:absolute;top:20px;right:20px;z-index:2;display:grid;width:48px;height:48px;place-items:center;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(15,23,42,.75);color:white;font-size:18px;cursor:pointer;transition:background .2s,transform .2s}
 .image-preview-close:hover{background:#ef4444;transform:rotate(90deg)}
 .uiux-preview-image{cursor:zoom-in}
-@media(max-width:640px){.video-preview-modal{padding:12px}.video-preview-panel{border-radius:18px}.video-preview-heading{padding:14px 16px}.video-preview-footer{padding:11px 16px 15px}.video-eye-button{width:58px;height:58px;font-size:22px}}
+@media(max-width:640px){.video-preview-modal{padding:12px}.video-preview-panel{border-radius:18px}.video-preview-heading{padding:14px 16px}.video-preview-footer{padding:11px 16px 15px}.video-eye-button{width:58px;height:58px;font-size:22px}.image-preview-modal{padding:8px}.image-preview-panel{width:100%;height:100%;border-radius:12px}.image-preview-toolbar{min-height:54px;padding:6px 58px}.image-preview-close{top:14px;right:14px;width:40px;height:40px}.image-preview-toolbar button{width:38px;height:38px}}
 </style></head>
 <body class="bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-sans transition-colors duration-300 antialiased selection:bg-brand-500 selection:text-white">
 
@@ -1059,11 +1066,27 @@ body{background-image:linear-gradient(125deg,rgba(14,165,233,.045),transparent 3
     </div>
 
     <!-- Fullscreen UI/UX Image Preview -->
-    <div id="imagePreviewModal" class="image-preview-modal" role="dialog" aria-modal="true" aria-label="Kashif Fashion UI/UX full preview">
+    <div id="imagePreviewModal" class="image-preview-modal" role="dialog" aria-modal="true" aria-label="UI/UX design image preview">
         <button id="imagePreviewClose" class="image-preview-close" type="button" aria-label="Close image preview">
             <i class="fas fa-times" aria-hidden="true"></i>
         </button>
-        <img id="imagePreviewPlayer" src="" alt="Kashif Fashion UI/UX full preview">
+        <section class="image-preview-panel">
+            <div class="image-preview-toolbar" role="toolbar" aria-label="Image zoom controls">
+                <button id="imageZoomOut" type="button" aria-label="Zoom out" title="Zoom out">
+                    <i class="fas fa-minus" aria-hidden="true"></i>
+                </button>
+                <span id="imageZoomLevel" class="image-preview-zoom-level" aria-live="polite">100%</span>
+                <button id="imageZoomIn" type="button" aria-label="Zoom in" title="Zoom in">
+                    <i class="fas fa-plus" aria-hidden="true"></i>
+                </button>
+                <button id="imageZoomReset" type="button" aria-label="Reset zoom" title="Reset zoom">
+                    <i class="fas fa-rotate" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div id="imagePreviewViewport" class="image-preview-viewport" tabindex="0" aria-label="Scrollable image preview. Use Ctrl and mouse wheel to zoom.">
+                <img id="imagePreviewPlayer" src="" alt="">
+            </div>
+        </section>
     </div>
 
     <!-- Project Preview Modal -->
@@ -1326,16 +1349,53 @@ body{background-image:linear-gradient(125deg,rgba(14,165,233,.045),transparent 3
         const imagePreviewModal = document.getElementById('imagePreviewModal');
         const imagePreviewPlayer = document.getElementById('imagePreviewPlayer');
         const imagePreviewClose = document.getElementById('imagePreviewClose');
+        const imagePreviewViewport = document.getElementById('imagePreviewViewport');
+        const imageZoomLevel = document.getElementById('imageZoomLevel');
         const uiuxPreviewImages = document.querySelectorAll('.uiux-preview-image');
+        let imageZoom = 1;
+        let imageFitWidth = 0;
         let lastImagePreviewTrigger = null;
+
+        function updateImageZoom(anchorX, anchorY) {
+            const previousWidth = imagePreviewPlayer.getBoundingClientRect().width;
+            const previousHeight = imagePreviewPlayer.getBoundingClientRect().height;
+            const oldScrollLeft = imagePreviewViewport.scrollLeft;
+            const oldScrollTop = imagePreviewViewport.scrollTop;
+            imagePreviewPlayer.style.width = `${imageFitWidth * imageZoom}px`;
+            imageZoomLevel.textContent = `${Math.round(imageZoom * 100)}%`;
+
+            if (previousWidth && previousHeight && anchorX !== undefined && anchorY !== undefined) {
+                imagePreviewViewport.scrollLeft = (oldScrollLeft + anchorX) * (imageZoom / (previousWidth / imageFitWidth)) - anchorX;
+                imagePreviewViewport.scrollTop = (oldScrollTop + anchorY) * (imageZoom / (previousHeight / (imagePreviewPlayer.naturalHeight * imageFitWidth / imagePreviewPlayer.naturalWidth))) - anchorY;
+            }
+        }
+
+        function fitImagePreview() {
+            if (!imagePreviewPlayer.naturalWidth) {
+                return;
+            }
+            imageFitWidth = Math.min(imagePreviewPlayer.naturalWidth, imagePreviewViewport.clientWidth);
+            updateImageZoom();
+        }
+
+        function changeImageZoom(nextZoom, anchorX, anchorY) {
+            imageZoom = Math.min(4, Math.max(0.5, nextZoom));
+            updateImageZoom(anchorX, anchorY);
+        }
 
         function openImagePreview(src, alt, trigger) {
             lastImagePreviewTrigger = trigger;
             imagePreviewPlayer.src = src;
             imagePreviewPlayer.alt = alt;
+            imageZoom = 1;
+            imageFitWidth = 0;
+            imageZoomLevel.textContent = '100%';
             imagePreviewModal.classList.add('is-open');
             document.body.style.overflow = 'hidden';
             imagePreviewClose.focus();
+            if (imagePreviewPlayer.complete) {
+                fitImagePreview();
+            }
         }
 
         function closeImagePreview() {
@@ -1357,6 +1417,23 @@ body{background-image:linear-gradient(125deg,rgba(14,165,233,.045),transparent 3
             });
         });
         imagePreviewClose.addEventListener('click', closeImagePreview);
+        imagePreviewPlayer.addEventListener('load', fitImagePreview);
+        document.getElementById('imageZoomIn').addEventListener('click', () => changeImageZoom(imageZoom + 0.25));
+        document.getElementById('imageZoomOut').addEventListener('click', () => changeImageZoom(imageZoom - 0.25));
+        document.getElementById('imageZoomReset').addEventListener('click', () => changeImageZoom(1));
+        imagePreviewViewport.addEventListener('wheel', event => {
+            if (!event.ctrlKey && !event.metaKey) {
+                return;
+            }
+            event.preventDefault();
+            const bounds = imagePreviewViewport.getBoundingClientRect();
+            changeImageZoom(imageZoom + (event.deltaY < 0 ? 0.2 : -0.2), event.clientX - bounds.left, event.clientY - bounds.top);
+        }, { passive: false });
+        window.addEventListener('resize', () => {
+            if (imagePreviewModal.classList.contains('is-open')) {
+                fitImagePreview();
+            }
+        });
         imagePreviewModal.addEventListener('click', event => {
             if (event.target === imagePreviewModal) {
                 closeImagePreview();
@@ -1431,6 +1508,15 @@ body{background-image:linear-gradient(125deg,rgba(14,165,233,.045),transparent 3
                     closeVideoPreview();
                 } else if (!modal.classList.contains('pointer-events-none')) {
                     closeModal();
+                }
+            } else if (imagePreviewModal.classList.contains('is-open') && (event.key === '+' || event.key === '=' || event.key === '-' || event.key === '0')) {
+                event.preventDefault();
+                if (event.key === '+' || event.key === '=') {
+                    changeImageZoom(imageZoom + 0.25);
+                } else if (event.key === '-') {
+                    changeImageZoom(imageZoom - 0.25);
+                } else {
+                    changeImageZoom(1);
                 }
             }
         });
